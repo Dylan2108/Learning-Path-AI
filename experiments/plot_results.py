@@ -1,14 +1,16 @@
 """
-Generates publication-ready figures from `experiments/results.csv`.
-
-Outputs (in `experiments/figures/`):
-  - path_length_bar.png     : mean path length per (instance, algo).
-  - summary_table.png       : aggregated metrics as a figure.
+Genera todas las figuras de comparación desde experiments/results.csv.
+Salida en experiments/figures/:
+  - solution_quality.png      : barras de semanas por carrera
+  - time_vs_cost.png          : scatter trade-off tiempo vs costo
+  - constraint_feasibility.png: factibilidad según restricciones
+  - summary_table.png         : tabla resumen de métricas
 """
 from __future__ import annotations
 
 import argparse
 import logging
+import random
 from pathlib import Path
 
 import matplotlib
@@ -22,14 +24,21 @@ logger = logging.getLogger(__name__)
 DEFAULT_CSV = Path("experiments/results.csv")
 FIG_DIR = Path("experiments/figures")
 
+_ALGO_COLORS = {"A*": "#2196F3", "GA": "#4CAF50", "Greedy": "#F44336"}
+_ALGO_ORDER = ["A*", "GA", "Greedy"]
+
+plt.rcParams.update({
+    "figure.facecolor": "white",
+    "axes.facecolor": "white",
+    "axes.grid": True,
+    "grid.alpha": 0.3,
+    "font.size": 11,
+})
+
 _LABEL_MAP: dict[str, str] = {}
 
 
 def _label(instance: str) -> str:
-    """
-    Converts 'Backend Developer | init=Python' -> 'Backend (Py)',
-    'Backend Developer | init=∅' -> 'Backend (∅)', etc.
-    """
     if instance in _LABEL_MAP:
         return _LABEL_MAP[instance]
     parts = instance.split(" | ")
@@ -59,55 +68,176 @@ def _label(instance: str) -> str:
     return short
 
 
-def bar_path_length(df: pd.DataFrame, out: Path) -> None:
-    instances = sorted(df["instance"].unique(), key=lambda x: (
-        0 if "ML Eng" in x else 1 if "Data Sci" in x else 2 if "Data Eng" in x
-        else 3 if "NLP" in x else 4 if "CV" in x else 5 if "MLOps" in x
-        else 6 if "DevOps" in x else 7 if "Backend" in x else 8,
-    ))
+# ---------------------------------------------------------------------------
+# 1. Calidad de solución (semanas)
+# ---------------------------------------------------------------------------
+def graph_solution_quality(df: pd.DataFrame, out: Path) -> None:
+    instances = sorted(df["instance"].unique())
     labels = [_label(i) for i in instances]
-    means_a = [
-        df[(df["instance"] == i) & (df["algorithm"] == "A*")]["path_length"].mean()
-        for i in instances
-    ]
-    means_g = [
-        df[(df["instance"] == i) & (df["algorithm"] == "GA")]["path_length"].mean()
-        for i in instances
-    ]
-    n = len(labels)
-    fig, ax = plt.subplots(figsize=(max(10, n * 0.8), 5))
-    x = np.arange(n)
-    width = 0.35
-    ax.bar(x - width / 2, means_a, width, color="#60a5fa", edgecolor="#2563eb", linewidth=0.8, label="A*")
-    ax.bar(x + width / 2, means_g, width, color="#f87171", edgecolor="#dc2626", linewidth=0.8, label="GA")
-    ax.set_xticks(x)
-    ax.set_xticklabels(labels, rotation=45, ha="right", fontsize=9)
-    ax.set_ylabel("Mean path length (courses)", fontsize=11)
-    ax.set_title("Path length per instance", fontsize=13, fontweight="bold")
-    ax.legend(fontsize=10)
-    ax.grid(True, axis="y", alpha=0.25)
-    ax.set_axisbelow(True)
+    x = np.arange(len(instances))
+    width = 0.25
+
+    fig, ax = plt.subplots(figsize=(14, 6))
+    for idx, algo in enumerate(_ALGO_ORDER):
+        vals = [df[(df["instance"] == i) & (df["algorithm"] == algo)]["total_time"].mean()
+                for i in instances]
+        bars = ax.bar(x + idx * width, vals, width, label=algo,
+                      color=_ALGO_COLORS[algo], edgecolor="white", linewidth=0.5)
+        for bar, v in zip(bars, vals):
+            if v and v == v:
+                ax.text(bar.get_x() + bar.get_width() / 2, bar.get_height() + 0.5,
+                        f"{v:.0f}", ha="center", va="bottom", fontsize=8)
+    ax.set_xlabel("Instancia")
+    ax.set_ylabel("Tiempo total (semanas)")
+    ax.set_title("Calidad de solución: A* vs GA vs Greedy")
+    ax.set_xticks(x + width)
+    ax.set_xticklabels(labels, fontsize=9, rotation=45, ha="right")
+    ax.legend()
     fig.tight_layout()
     fig.savefig(out, dpi=150)
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# 3. Scatter trade-off tiempo vs costo
+# ---------------------------------------------------------------------------
+def graph_time_vs_cost(df: pd.DataFrame, out: Path) -> None:
+    fig, ax = plt.subplots(figsize=(10, 7))
+    for algo in _ALGO_ORDER:
+        sub = df[df["algorithm"] == algo]
+        ax.scatter(sub["total_time"], sub["total_cost"], label=algo,
+                   color=_ALGO_COLORS[algo], s=100, edgecolors="black",
+                   linewidth=0.5, zorder=5)
+    ax.set_xlabel("Tiempo total (semanas)")
+    ax.set_ylabel("Costo total ($)")
+    ax.set_title("Trade-off Tiempo vs Costo")
+    ax.legend()
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# 4. Factibilidad según restricciones
+# ---------------------------------------------------------------------------
+def generate_constraint_data(csv_path: Path) -> None:
+    """Genera el CSV de factibilidad bajo restricciones."""
+    from planning.career_planner import CareerPlanner
+    from planning.greedy import GreedySolver
+    from planning.metaheuristic import GeneticAlgorithmSolver
+
+    instances = [
+        (["Python"], "ML Engineer"),
+        (["Python"], "Data Scientist"),
+        (["Python"], "Data Engineer"),
+        (["Python"], "MLOps Engineer"),
+        ([], "Cloud Architect"),
+        ([], "DevOps Engineer"),
+    ]
+    week_limits = [15, 20, 25, 30, 35, 40, 50]
+    budget_limits = [100, 150, 200, 250, 300, 400, 500]
+
+    astar = CareerPlanner()
+    greedy = GreedySolver()
+    ga = GeneticAlgorithmSolver()
+
+    rows = []
+    # weeks sweep
+    for w in week_limits:
+        for name, solver in [("A*", astar), ("Greedy", greedy), ("GA", ga)]:
+            count = 0
+            for skills, career in instances:
+                if name == "A*":
+                    r = solver.plan(skills, career, max_weeks=w)
+                elif name == "GA":
+                    r = solver.solve(skills, career, max_weeks=w, seed=42)
+                else:
+                    r = solver.solve(skills, career, max_weeks=w)
+                if r is not None:
+                    count += 1
+            rows.append({
+                "constraint_type": "weeks",
+                "limit": w,
+                "algorithm": name,
+                "feasible_pct": round(count / len(instances) * 100, 1),
+            })
+
+    # budget sweep
+    for b in budget_limits:
+        for name, solver in [("A*", astar), ("Greedy", greedy), ("GA", ga)]:
+            count = 0
+            for skills, career in instances:
+                if name == "A*":
+                    r = solver.plan(skills, career, max_budget=b)
+                elif name == "GA":
+                    r = solver.solve(skills, career, max_budget=b, seed=42)
+                else:
+                    r = solver.solve(skills, career, max_budget=b)
+                if r is not None:
+                    count += 1
+            rows.append({
+                "constraint_type": "budget",
+                "limit": b,
+                "algorithm": name,
+                "feasible_pct": round(count / len(instances) * 100, 1),
+            })
+
+    df = pd.DataFrame(rows)
+    df.to_csv(csv_path, index=False)
+
+
+def graph_constraint_feasibility(csv_path: Path, out: Path) -> None:
+    df = pd.read_csv(csv_path)
+
+    fig, axes = plt.subplots(1, 2, figsize=(16, 6))
+    markers = {"A*": "o", "GA": "^", "Greedy": "s"}
+
+    # a) weeks
+    ax = axes[0]
+    for algo in _ALGO_ORDER:
+        sub = df[(df["constraint_type"] == "weeks") & (df["algorithm"] == algo)]
+        ax.plot(sub["limit"], sub["feasible_pct"], marker=markers[algo], label=algo,
+                color=_ALGO_COLORS[algo], linewidth=2, markersize=8)
+    ax.set_xlabel("Límite de semanas (max_weeks)")
+    ax.set_ylabel("Instancias factibles (%)")
+    ax.set_title("a) Restricción de tiempo")
+    ax.set_ylim(-5, 105)
+    ax.legend()
+
+    # b) budget
+    ax = axes[1]
+    for algo in _ALGO_ORDER:
+        sub = df[(df["constraint_type"] == "budget") & (df["algorithm"] == algo)]
+        ax.plot(sub["limit"], sub["feasible_pct"], marker=markers[algo], label=algo,
+                color=_ALGO_COLORS[algo], linewidth=2, markersize=8)
+    ax.set_xlabel("Límite de presupuesto ($)")
+    ax.set_ylabel("Instancias factibles (%)")
+    ax.set_title("b) Restricción de presupuesto")
+    ax.set_ylim(-5, 105)
+    ax.legend()
+
+    fig.tight_layout()
+    fig.savefig(out, dpi=150)
+    plt.close(fig)
+
+
+# ---------------------------------------------------------------------------
+# 5. Tabla resumen
+# ---------------------------------------------------------------------------
 def summary_table(df: pd.DataFrame, out: Path) -> None:
     rows = []
     for (inst, algo), g in df.groupby(["instance", "algorithm"]):
         succ = g["success"].sum()
-        rows.append(
-            {
-                "Instance": _label(inst),
-                "Algo": algo,
-                "Trials": len(g),
-                "Success": int(succ),
-                "Mean ms": g.loc[g["success"], "exec_time_ms"].mean(),
-                "Mean path": g.loc[g["success"], "path_length"].mean(),
-                "Mean time": g.loc[g["success"], "total_time"].mean(),
-                "Mean cost": g.loc[g["success"], "total_cost"].mean(),
-            }
-        )
+        rows.append({
+            "Instance": _label(inst),
+            "Algo": algo,
+            "Trials": len(g),
+            "Success": int(succ),
+            "Mean ms": g.loc[g["success"], "exec_time_ms"].mean(),
+            "Mean path": g.loc[g["success"], "path_length"].mean(),
+            "Mean time": g.loc[g["success"], "total_time"].mean(),
+            "Mean cost": g.loc[g["success"], "total_cost"].mean(),
+        })
     summary = pd.DataFrame(rows)
     fig_h = max(3, 0.45 * len(summary) + 1.2)
     fig, ax = plt.subplots(figsize=(12, fig_h))
@@ -133,6 +263,9 @@ def summary_table(df: pd.DataFrame, out: Path) -> None:
     plt.close(fig)
 
 
+# ---------------------------------------------------------------------------
+# Main
+# ---------------------------------------------------------------------------
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
@@ -145,10 +278,20 @@ def main() -> None:
     df = df[df["success"]].copy()
     logger.info("Loaded %d successful trials", len(df))
 
-    bar_path_length(df, args.out / "path_length_bar.png")
-    logger.info("Wrote path_length_bar.png")
+    graph_solution_quality(df, args.out / "solution_quality.png")
+    logger.info("Wrote solution_quality.png")
+    graph_time_vs_cost(df, args.out / "time_vs_cost.png")
+    logger.info("Wrote time_vs_cost.png")
+
+    constraint_csv = Path("experiments/constraint_data.csv")
+    generate_constraint_data(constraint_csv)
+    logger.info("Generated constraint_data.csv")
+    graph_constraint_feasibility(constraint_csv, args.out / "constraint_feasibility.png")
+    logger.info("Wrote constraint_feasibility.png")
+
     summary_table(df, args.out / "summary_table.png")
     logger.info("Wrote summary_table.png")
+    logger.info("All graphs saved to %s/", args.out)
 
 
 if __name__ == "__main__":
