@@ -1,6 +1,6 @@
 # Intelligent Learning Path
 
-Sistema de planificación de trayectoria profesional que combina búsqueda informada (A\*), metaheurísticas (Algoritmo Genético) y un modelo de lenguaje (LLM) para interpretar objetivos en lenguaje natural y evaluar la calidad de las trayectorias propuestas.
+Sistema de planificación de trayectoria profesional que combina búsqueda informada (A\*), metaheurísticas (Algoritmo Genético), una búsqueda voraz (Greedy) como baseline y un modelo de lenguaje (LLM) para interpretar objetivos en lenguaje natural y evaluar la calidad de las trayectorias propuestas.
 
 ## Requisitos
 
@@ -18,8 +18,8 @@ cd Intelligent-Learning-Path
 python3 -m venv .venv
 .venv/bin/pip install -r requirements.txt
 
-# Configurar variables de entorno
-cp .env.example .env
+# Configurar variables de entorno (opcional)
+# Crear un archivo .env con las siguientes variables:
 ```
 
 Editar `.env` si es necesario:
@@ -28,7 +28,7 @@ Editar `.env` si es necesario:
 | ------------------ | ----------------------- | -------------------------- |
 | `OLLAMA_HOST`    | URL del servidor Ollama | `http://localhost:11434` |
 | `OLLAMA_MODEL`   | Modelo a utilizar       | `qwen3:1.7b`             |
-| `OLLAMA_TIMEOUT` | Timeout en segundos     | `120`                    |
+| `OLLAMA_TIMEOUT` | Timeout en segundos     | `300`                    |
 
 ## Ejecución
 
@@ -90,7 +90,7 @@ Total cost: 546 | Total time: 32 weeks
 
 ## Generar dataset
 
-Para regenerar el dataset sintético (46 cursos, 10 carreras):
+Para regenerar el dataset sintético (56 cursos, 10 carreras):
 
 ```bash
 .venv/bin/python data/generator.py
@@ -99,14 +99,25 @@ Para regenerar el dataset sintético (46 cursos, 10 carreras):
 ## Ejecutar experimentos
 
 ```bash
-# Comparativa A* vs GA (genera experiments/results.csv)
+# Comparativa A* vs GA vs Greedy (genera experiments/results.csv)
 .venv/bin/python -m experiments.compare_algorithms --trials 5
 
-# Generar gráficos (bar chart + tabla resumen)
+# Generar gráficos (solution_quality, time_vs_cost, constraint_feasibility, summary_table)
 .venv/bin/python -m experiments.plot_results
 ```
 
 Los gráficos se guardan en `experiments/figures/`.
+
+## Simulación estocástica
+
+El sistema incluye un simulador Monte Carlo que evalúa la robustez de las soluciones:
+
+```python
+from simulation.simulator import LearningSimulator
+sim = LearningSimulator(courses_dict)
+result = sim.simulate(path, n_runs=1000)
+# result = {'total_weeks': 31, 'abandonment_probability': 0.78}
+```
 
 ## Ejecutar tests
 
@@ -118,7 +129,7 @@ Los gráficos se guardan en `experiments/figures/`.
 
 ```
 ├── data/
-│   ├── courses.json          # Catálogo de cursos (generado)
+│   ├── courses.json          # Catálogo de cursos (56 cursos, generado)
 │   ├── careers.json          # Carreras y habilidades requeridas
 │   ├── prerequisites.json    # Aristas del grafo de prerequisitos
 │   ├── skills_seed.json      # Semilla curada a mano
@@ -126,6 +137,7 @@ Los gráficos se guardan en `experiments/figures/`.
 ├── planning/
 │   ├── career_planner.py     # Búsqueda A* con heurística admisible
 │   ├── metaheuristic.py      # Algoritmo Genético (OX crossover)
+│   ├── greedy.py             # Búsqueda voraz (baseline)
 │   ├── constraints.py        # Validación de prerequisitos
 │   └── state.py              # Estado de búsqueda para A*
 ├── llm/
@@ -133,17 +145,19 @@ Los gráficos se guardan en `experiments/figures/`.
 │   ├── parser.py             # Parsing de objetivo en lenguaje natural
 │   └── evaluator.py          # Evaluación de trayectorias
 ├── simulation/
-│   └── simulator.py          # Simulación estocástica
+│   └── simulator.py          # Simulación estocástica Monte Carlo
 ├── experiments/
-│   ├── compare_algorithms.py # Harness de comparación A* vs GA
+│   ├── compare_algorithms.py # Harness de comparación A* vs GA vs Greedy
 │   ├── plot_results.py       # Generación de figuras
-│   ├── results.csv           # Resultados crudos
+│   ├── results.csv           # Resultados crudos (225 corridas)
+│   ├── simulation_results.csv # Resultados de simulación estocástica
+│   ├── constraint_data.csv   # Datos de factibilidad bajo restricciones
 │   └── figures/              # Figuras generadas
 ├── tests/                    # Tests unitarios
 ├── app.py                    # Interfaz web (Streamlit)
 ├── main.py                   # Punto de entrada CLI
 ├── requirements.txt
-└── .env.example
+└── .env (opcional, ver tabla de variables de entorno)
 ```
 
 ## Algoritmos
@@ -151,15 +165,23 @@ Los gráficos se guardan en `experiments/figures/`.
 ### A\* (búsqueda informada)
 
 - **Estado**: conjunto de cursos completados, camino, costo acumulado, tiempo acumulado.
-- **Heurística admisible**: suma de duraciones de los cursos objetivo faltantes (misma unidad que g).
+- **Heurística admisible**: relajación LP fraccionaria (duración/k habilidades).
+- **Restricciones**: presupuesto y tiempo máximo.
 - **Complejidad**: óptimo en tiempo cuando la heurística es consistente.
 
 ### Algoritmo Genético
 
 - **Representación**: permutación de cursos candidatos.
 - **Operadores**: Order Crossover (OX), mutación por swap, reparación topológica.
-- **Fitness**: `w_t × tiempo + w_c × costo + w_m × cursos_faltantes`.
+- **Fitness**: `w_t × tiempo + w_c × costo + w_m × cursos_faltantes + 1000 × [infactible]`.
 - **Selección**: torneo (k=3), elitismo.
+
+### Greedy (baseline)
+
+- **Estrategia**: selecciona el curso más corto que enseña una habilidad faltante.
+- **Complejidad**: O(n³).
+- **Ventaja**: extremely rápido (<1ms).
+- **Desventaja**: no considera cursos combinados, produce trayectorias 25--75% más largas.
 
 ## Rol del LLM
 
