@@ -49,6 +49,14 @@ _COMBO_PAIRS: list[tuple[str, str, str]] = [
 
 
 def _flatten_skills(seed: dict) -> list[str]:
+    """
+    Flattens the skill categories from the seed data into a sorted list.
+
+    Args:
+        seed (dict): Seed data with 'categories' key containing skill lists.
+    Returns:
+        list[str]: Sorted list of unique skill names.
+    """
     seen: set[str] = set()
     out: list[str] = []
     for category in seed["categories"].values():
@@ -60,6 +68,14 @@ def _flatten_skills(seed: dict) -> list[str]:
 
 
 def _validate_acyclic(pairs: list[list[str]]) -> None:
+    """
+    Validates that the prerequisite graph is acyclic using topological sort.
+
+    Args:
+        pairs (list[list[str]]): List of [skill, prerequisite] pairs.
+    Raises:
+        ValueError: If the prerequisite graph contains a cycle.
+    """
     adj: dict[str, list[str]] = {}
     indeg: dict[str, int] = {}
     nodes: set[str] = set()
@@ -87,6 +103,17 @@ def _validate_acyclic(pairs: list[list[str]]) -> None:
 
 
 def generate(seed: int = DEFAULT_SEED) -> None:
+    """
+    Generates the synthetic dataset from the skills seed file.
+
+    Creates three JSON files:
+      - data/courses.json: 46 Intro courses + 10 combo courses
+      - data/careers.json: Career definitions with target skills
+      - data/prerequisites.json: Skill-to-skill prerequisite edges
+
+    Args:
+        seed (int): Random seed for reproducibility (default DEFAULT_SEED).
+    """
     rng = random.Random(seed)
     seed_data = json.loads(SEED_PATH.read_text())
 

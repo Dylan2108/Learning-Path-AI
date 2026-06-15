@@ -23,6 +23,15 @@ logger = logging.getLogger(__name__)
 
 @dataclass
 class GreedyResult:
+    """
+    Stores the result of the greedy solver.
+
+    Attributes:
+        path (list[str]): Ordered list of course names.
+        total_cost (int): Total monetary cost.
+        total_time (int): Total duration in weeks.
+        courses_taken (int): Number of courses taken.
+    """
     path: list[str] = field(default_factory=list)
     total_cost: int = 0
     total_time: int = 0
@@ -41,6 +50,14 @@ class GreedySolver:
         prerequisites_path: str = "data/prerequisites.json",
         careers_path: str = "data/careers.json",
     ):
+        """
+        Initializes the Greedy solver.
+
+        Args:
+            courses_path (str): Path to courses.json.
+            prerequisites_path (str): Path to prerequisites.json.
+            careers_path (str): Path to careers.json.
+        """
         self.courses = json.loads(Path(courses_path).read_text())
         self.careers = json.loads(Path(careers_path).read_text())
         self.courses_by_name = {c["name"]: c for c in self.courses}
@@ -49,12 +66,28 @@ class GreedySolver:
         self.constraints = ConstraintManager(prerequisites_path, courses_path)
 
     def _target_skills(self, career_name: str) -> set[str]:
+        """
+        Returns the set of target skills for a given career.
+
+        Args:
+            career_name (str): Career name to look up.
+        Returns:
+            set[str]: Set of required skill names (empty if career not found).
+        """
         for c in self.careers:
             if c["career"] == career_name:
                 return set(c["skills"])
         return set()
 
     def _skills_needed(self, target: set[str]) -> set[str]:
+        """
+        Recursively expands target skills to include all prerequisites.
+
+        Args:
+            target (set[str]): Initial set of target skills.
+        Returns:
+            set[str]: All skills needed (target + transitive prerequisites).
+        """
         needed = set(target)
         stack = list(target)
         while stack:
@@ -68,6 +101,15 @@ class GreedySolver:
     def _covered_skills(
         self, completed: set[str], initial: set[str]
     ) -> set[str]:
+        """
+        Returns the set of all skills covered by completed courses and initial skills.
+
+        Args:
+            completed (set[str]): Names of completed courses.
+            initial (set[str]): Initial skills.
+        Returns:
+            set[str]: All covered skills.
+        """
         skills = set(initial)
         for name in completed:
             course = self.courses_by_name.get(name, {})
@@ -77,6 +119,16 @@ class GreedySolver:
     def _candidate_courses(
         self, completed: set[str], covered: set[str], target: set[str]
     ) -> list[str]:
+        """
+        Returns a list of candidate courses that can be taken and contribute to target.
+
+        Args:
+            completed (set[str]): Names of already completed courses.
+            covered (set[str]): Currently covered skills.
+            target (set[str]): Target skills to achieve.
+        Returns:
+            list[str]: List of candidate course names.
+        """
         needed = self._skills_needed(target)
         candidates = []
         for course in self.courses:
@@ -96,6 +148,17 @@ class GreedySolver:
         max_budget: int | None = None,
         max_weeks: int | None = None,
     ) -> GreedyResult | None:
+        """
+        Finds a learning path using a greedy shortest-first strategy.
+
+        Args:
+            initial_skills (list[str]): Skills the user already has.
+            target_career (str): Target career name.
+            max_budget (int | None): Maximum total cost (optional).
+            max_weeks (int | None): Maximum total time in weeks (optional).
+        Returns:
+            GreedyResult | None: Result with path, or None if no feasible solution.
+        """
         logger.info(
             "Starting greedy search: career=%s, initial_skills=%s, max_budget=%s, max_weeks=%s",
             target_career,

@@ -5,7 +5,12 @@ from llm.client import OllamaClient
 
 
 class TestGoalSchema:
+    """
+    Tests for the GoalSchema Pydantic model.
+    """
+
     def test_basic_goal(self):
+        """Tests creating a basic goal schema."""
         g = GoalSchema(target_career="ML Engineer", initial_skills=["Python"])
         assert g.target_career == "ML Engineer"
         assert g.initial_skills == ["Python"]
@@ -13,6 +18,7 @@ class TestGoalSchema:
         assert g.max_weeks is None
 
     def test_goal_with_constraints(self):
+        """Tests creating a goal schema with constraints."""
         g = GoalSchema(
             target_career="Data Scientist",
             initial_skills=["Python", "SQL"],
@@ -23,12 +29,18 @@ class TestGoalSchema:
         assert g.max_weeks == 30
 
     def test_goal_empty_skills(self):
+        """Tests creating a goal schema with empty skills."""
         g = GoalSchema(target_career="Cloud Architect", initial_skills=[])
         assert g.initial_skills == []
 
 
 class TestGoalParser:
+    """
+    Tests for the GoalParser class.
+    """
+
     def test_parse_returns_schema(self):
+        """Tests that parse returns a valid GoalSchema."""
         mock_response = {
             "target_career": "ML Engineer",
             "initial_skills": ["Python"],
@@ -44,6 +56,7 @@ class TestGoalParser:
             assert "Python" in result.initial_skills
 
     def test_parse_coerces_string_skills(self):
+        """Tests that parse coerces string skills to list."""
         mock_response = {
             "target_career": "Data Scientist",
             "initial_skills": "Python, SQL",
@@ -59,6 +72,7 @@ class TestGoalParser:
             assert "SQL" in result.initial_skills
 
     def test_chat_json_retries_on_invalid_json(self):
+        """Tests that chat_json retries on invalid JSON responses."""
         client = OllamaClient()
         bad_responses = [
             "not valid json",

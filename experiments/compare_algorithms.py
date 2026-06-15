@@ -52,6 +52,19 @@ CAREER_INSTANCES: list[tuple[list[str], str]] = [
 
 @dataclass
 class RunResult:
+    """
+    Stores the result of a single algorithm run.
+
+    Attributes:
+        instance (str): Instance label (career + initial skills).
+        algorithm (str): Algorithm name (A*, GA, or Greedy).
+        trial (int): Trial number within the instance.
+        success (bool): Whether the algorithm found a feasible solution.
+        exec_time_ms (float): Execution time in milliseconds.
+        path_length (int): Number of courses in the path (0 if failed).
+        total_time (int): Total duration in weeks (0 if failed).
+        total_cost (int): Total monetary cost (0 if failed).
+    """
     instance: str
     algorithm: str
     trial: int
@@ -71,6 +84,20 @@ def _run_single(
     trial: int,
     ga_seed: int,
 ) -> RunResult:
+    """
+    Runs a single algorithm instance and returns the result.
+
+    Args:
+        trial_label (str): Descriptive label for the instance.
+        algorithm (str): Algorithm name (A*, GA, or Greedy).
+        runner: Algorithm solver instance (CareerPlanner, GeneticAlgorithmSolver, or GreedySolver).
+        initial (list[str]): Initial skills.
+        career (str): Target career name.
+        trial (int): Trial number.
+        ga_seed (int): Random seed for GA.
+    Returns:
+        RunResult: Result of the run.
+    """
     start = time.perf_counter()
     try:
             if algorithm == "A*":
@@ -105,7 +132,12 @@ def _run_single(
 
 def _summarize(rows: list[RunResult]) -> dict[str, dict[str, dict[str, float]]]:
     """
-    Aggregates raw trials by (instance, algorithm).
+    Aggregates raw trials by (instance, algorithm) and computes statistics.
+
+    Args:
+        rows (list[RunResult]): List of all run results.
+    Returns:
+        dict: Nested dictionary mapping instance -> algorithm -> metrics.
     """
     summary: dict[str, dict[str, dict[str, list[float] | float]]] = {}
     for row in rows:
@@ -146,7 +178,13 @@ def run(
     csv_path: Path = DEFAULT_CSV,
 ) -> dict[str, dict[str, dict[str, float]]]:
     """
-    Runs the comparison and writes a CSV. Returns the aggregated summary.
+    Runs the comparison experiment and writes results to CSV.
+
+    Args:
+        n_trials (int): Number of trials per instance (default 5).
+        csv_path (Path): Output CSV file path.
+    Returns:
+        dict: Aggregated summary statistics.
     """
     csv_path.parent.mkdir(parents=True, exist_ok=True)
     astar = CareerPlanner()
@@ -196,6 +234,12 @@ def run(
 
 
 def _print_table(summary: dict) -> None:
+    """
+    Prints a formatted comparison table to stdout.
+
+    Args:
+        summary (dict): Aggregated summary from _summarize().
+    """
     print(f"\n{'INSTANCE':50s} | {'ALGO':3s} | {'succ':>5s} | {'ms':>8s} | {'len':>3s} | {'time':>4s} | {'cost':>5s}")
     print("-" * 100)
     for inst, by_algo in summary.items():
@@ -208,6 +252,10 @@ def _print_table(summary: dict) -> None:
 
 
 def main() -> None:
+    """
+    CLI entry point for the comparison experiment.
+    Parses arguments and runs the comparison.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--trials", type=int, default=5)
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)

@@ -78,19 +78,51 @@ button[kind="primary"] {
 # ---------------------------------------------------------------------------
 @st.cache_data
 def _load_careers() -> list[dict]:
+    """
+    Loads career definitions from careers.json (cached by Streamlit).
+
+    Returns:
+        list[dict]: List of career dictionaries.
+    """
     return json.loads(Path("data/careers.json").read_text())
 
 @st.cache_data
 def _load_courses() -> list[dict]:
+    """
+    Loads course definitions from courses.json (cached by Streamlit).
+
+    Returns:
+        list[dict]: List of course dictionaries.
+    """
     return json.loads(Path("data/courses.json").read_text())
 
 def _career_names() -> list[str]:
+    """
+    Returns a list of all available career names.
+
+    Returns:
+        list[str]: Career names.
+    """
     return [c["career"] for c in _load_careers()]
 
 def _all_course_names() -> list[str]:
+    """
+    Returns a sorted list of all course names.
+
+    Returns:
+        list[str]: Course names.
+    """
     return sorted(c["name"] for c in _load_courses())
 
 def _target_skills(career: str) -> set[str]:
+    """
+    Returns the target skills for a given career.
+
+    Args:
+        career (str): Career name.
+    Returns:
+        set[str]: Set of required skill names (empty if career not found).
+    """
     for c in _load_careers():
         if c["career"] == career:
             return set(c["skills"])
@@ -101,17 +133,46 @@ def _target_skills(career: str) -> set[str]:
 # ---------------------------------------------------------------------------
 @st.cache_resource
 def _get_planner() -> CareerPlanner:
+    """
+    Returns a cached CareerPlanner instance.
+
+    Returns:
+        CareerPlanner: A* planner instance.
+    """
     return CareerPlanner()
 
 @st.cache_resource
 def _get_ga() -> GeneticAlgorithmSolver:
+    """
+    Returns a cached GeneticAlgorithmSolver instance.
+
+    Returns:
+        GeneticAlgorithmSolver: GA solver instance.
+    """
     return GeneticAlgorithmSolver()
 
 @st.cache_resource
 def _get_greedy() -> GreedySolver:
+    """
+    Returns a cached GreedySolver instance.
+
+    Returns:
+        GreedySolver: Greedy solver instance.
+    """
     return GreedySolver()
 
 def _run_astar(initial: list[str], career: str, budget: int | None, weeks: int | None) -> State | None:
+    """
+    Runs A* search with the given parameters.
+
+    Args:
+        initial (list[str]): Initial skills.
+        career (str): Target career name.
+        budget (int | None): Maximum budget.
+        weeks (int | None): Maximum weeks.
+    Returns:
+        State | None: Final state or None if no feasible path.
+    """
     return _get_planner().plan(
         initial_skills=initial,
         target_career=career,
@@ -125,6 +186,17 @@ def _run_ga(
     budget: int | None,
     weeks: int | None,
 ) -> GAResult | None:
+    """
+    Runs the Genetic Algorithm with the given parameters.
+
+    Args:
+        initial (list[str]): Initial skills.
+        career (str): Target career name.
+        budget (int | None): Maximum budget.
+        weeks (int | None): Maximum weeks.
+    Returns:
+        GAResult | None: GA result or None if no feasible solution.
+    """
     return _get_ga().solve(
         initial_skills=initial,
         target_career=career,
@@ -133,6 +205,17 @@ def _run_ga(
     )
 
 def _run_greedy(initial: list[str], career: str, budget: int | None, weeks: int | None) -> GreedyResult | None:
+    """
+    Runs the Greedy solver with the given parameters.
+
+    Args:
+        initial (list[str]): Initial skills.
+        career (str): Target career name.
+        budget (int | None): Maximum budget.
+        weeks (int | None): Maximum weeks.
+    Returns:
+        GreedyResult | None: Greedy result or None if no feasible solution.
+    """
     return _get_greedy().solve(
         initial_skills=initial,
         target_career=career,
@@ -141,11 +224,28 @@ def _run_greedy(initial: list[str], career: str, budget: int | None, weeks: int 
     )
 
 def _run_simulation(path: list[str]) -> dict:
+    """
+    Runs Monte Carlo simulation on a learning path.
+
+    Args:
+        path (list[str]): Ordered list of course names.
+    Returns:
+        dict: Simulation results with 'total_weeks' and 'abandonment_probability'.
+    """
     courses_list = _load_courses()
     courses_dict = {c["name"]: c for c in courses_list}
     return LearningSimulator(courses_dict).simulate(path)
 
 def _run_llm_evaluation(career: str, path: list[str]):
+    """
+    Evaluates a learning path using the LLM.
+
+    Args:
+        career (str): Target career name.
+        path (list[str]): Ordered list of course names.
+    Returns:
+        EvaluationResult | None: LLM evaluation or None if evaluation fails.
+    """
     try:
         return PathEvaluator().evaluate(career=career, path=path)
     except Exception as exc:
@@ -156,6 +256,12 @@ def _run_llm_evaluation(career: str, path: list[str]):
 # Display helpers
 # ---------------------------------------------------------------------------
 def _show_goal(goal: GoalSchema) -> None:
+    """
+    Displays the parsed career goal in the chat interface.
+
+    Args:
+        goal (GoalSchema): Parsed goal schema.
+    """
     with st.chat_message("assistant"):
         st.markdown("### Objetivo detectado")
         cols = st.columns(4)
@@ -165,6 +271,12 @@ def _show_goal(goal: GoalSchema) -> None:
         cols[3].metric("Semanas", f"{goal.max_weeks}" if goal.max_weeks else "Sin límite")
 
 def _show_astar(result: State | None) -> None:
+    """
+    Displays the A* search result in the chat interface.
+
+    Args:
+        result (State | None): A* search result.
+    """
     with st.chat_message("assistant"):
         if result is None:
             st.warning("No se encontró una ruta factible con A*.")
@@ -177,6 +289,12 @@ def _show_astar(result: State | None) -> None:
                 st.markdown(f"**{i}.** {c}")
 
 def _show_ga(result: GAResult | None) -> None:
+    """
+    Displays the Genetic Algorithm result in the chat interface.
+
+    Args:
+        result (GAResult | None): GA result.
+    """
     with st.chat_message("assistant"):
         if result is None:
             st.warning("El algoritmo genético no encontró una solución factible.")
@@ -191,6 +309,12 @@ def _show_ga(result: GAResult | None) -> None:
                 st.markdown(f"**{i}.** {c}")
 
 def _show_greedy(result: GreedyResult | None) -> None:
+    """
+    Displays the Greedy solver result in the chat interface.
+
+    Args:
+        result (GreedyResult | None): Greedy result.
+    """
     with st.chat_message("assistant"):
         if result is None:
             st.warning("El algoritmo greedy no encontró una solución factible.")
@@ -205,6 +329,12 @@ def _show_greedy(result: GreedyResult | None) -> None:
                 st.markdown(f"**{i}.** {c}")
 
 def _show_simulation(sim: dict) -> None:
+    """
+    Displays simulation results in the chat interface.
+
+    Args:
+        sim (dict): Simulation results dictionary.
+    """
     with st.chat_message("assistant"):
         st.markdown("### Simulación Estocástica")
         cols = st.columns(2)
@@ -212,6 +342,12 @@ def _show_simulation(sim: dict) -> None:
         cols[1].metric("Prob. de abandono", f"{sim['abandonment_probability']:.0%}")
 
 def _show_llm_evaluation(ev) -> None:
+    """
+    Displays the LLM evaluation in the chat interface.
+
+    Args:
+        ev: LLM evaluation result.
+    """
     with st.chat_message("assistant"):
         if ev is None:
             st.info("Evaluación LLM no disponible (¿Ollama ejecutándose?)")
@@ -232,6 +368,13 @@ def _show_llm_evaluation(ev) -> None:
 # Process a user message
 # ---------------------------------------------------------------------------
 def _process_message(user_text: str, llm_eval: bool = True) -> None:
+    """
+    Processes a user message: parses goal, runs planners, simulates, and evaluates.
+
+    Args:
+        user_text (str): User's natural language input.
+        llm_eval (bool): Whether to run LLM evaluation (default True).
+    """
     # 1. Parse goal with LLM
     with st.spinner("Analizando tu objetivo con el LLM..."):
         try:
@@ -282,6 +425,10 @@ def _process_message(user_text: str, llm_eval: bool = True) -> None:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
+    """
+    Main entry point for the Streamlit application.
+    Configures the page, sidebar, and chat interface.
+    """
     st.set_page_config(
         page_title="Intelligent Career Planner",
         page_icon="🎯",

@@ -18,6 +18,10 @@ class CareerPlanner:
     """
 
     def __init__(self):
+        """
+        Initializes the A* planner by loading courses, careers, and prerequisites.
+        Precomputes the minimum fractional duration per skill for the heuristic.
+        """
         logger.debug("Loading course and career datasets")
         with open("data/courses.json") as f:
             self.courses = json.load(f)
@@ -43,15 +47,40 @@ class CareerPlanner:
         )
 
     def get_course(self, name: str) -> dict:
+        """
+        Returns the course dictionary for a given course name.
+
+        Args:
+            name (str): Course name.
+        Returns:
+            dict: Course dictionary (empty if not found).
+        """
         return self.courses_by_name.get(name, {})
 
     def target_skills(self, career_name: str) -> set[str]:
+        """
+        Returns the set of target skills for a given career.
+
+        Args:
+            career_name (str): Career name to look up.
+        Returns:
+            set[str]: Set of required skill names (empty if career not found).
+        """
         for career in self.careers:
             if career["career"] == career_name:
                 return set(career["skills"])
         return set()
 
     def heuristic(self, covered_skills: set[str], target: set[str]) -> int:
+        """
+        Admissible heuristic: sum of minimum fractional durations for missing skills.
+
+        Args:
+            covered_skills (set[str]): Skills already covered.
+            target (set[str]): Target skills to achieve.
+        Returns:
+            int: Heuristic estimate (lower bound on remaining time).
+        """
         missing = target - covered_skills
         if not missing:
             return 0
@@ -64,6 +93,17 @@ class CareerPlanner:
         max_budget: int | None = None,
         max_weeks: int | None = None,
     ) -> State | None:
+        """
+        Finds the optimal learning path using A* search.
+
+        Args:
+            initial_skills (list[str]): Skills the user already has.
+            target_career (str): Target career name.
+            max_budget (int | None): Maximum total cost (optional).
+            max_weeks (int | None): Maximum total time in weeks (optional).
+        Returns:
+            State | None: Final state with optimal path, or None if no feasible path exists.
+        """
         logger.info(
             "Starting A* search: career=%s, initial_skills=%s, max_budget=%s, max_weeks=%s",
             target_career,

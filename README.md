@@ -64,7 +64,7 @@ ollama pull qwen3:1.7b
 El sistema pedirá describir un objetivo profesional en lenguaje natural. Ejemplo:
 
 ```
-> Quiero ser ML Engineer, ya sé Python, tengo 200 de presupuesto y 30 semanas.
+> Quiero ser Data Scientist, ya sé Python, tengo 500 de presupuesto y 30 semanas.
 ```
 
 Salida esperada:

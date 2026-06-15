@@ -39,6 +39,14 @@ _LABEL_MAP: dict[str, str] = {}
 
 
 def _label(instance: str) -> str:
+    """
+    Creates a short display label for an instance name.
+
+    Args:
+        instance (str): Full instance label (e.g. "ML Engineer | init=Python").
+    Returns:
+        str: Abbreviated label for display on graphs.
+    """
     if instance in _LABEL_MAP:
         return _LABEL_MAP[instance]
     parts = instance.split(" | ")
@@ -72,6 +80,13 @@ def _label(instance: str) -> str:
 # 1. Calidad de solución (semanas)
 # ---------------------------------------------------------------------------
 def graph_solution_quality(df: pd.DataFrame, out: Path) -> None:
+    """
+    Generates a bar chart comparing solution quality (total weeks) across algorithms.
+
+    Args:
+        df (pd.DataFrame): DataFrame with columns: instance, algorithm, total_time.
+        out (Path): Output file path for the PNG image.
+    """
     instances = sorted(df["instance"].unique())
     labels = [_label(i) for i in instances]
     x = np.arange(len(instances))
@@ -102,6 +117,13 @@ def graph_solution_quality(df: pd.DataFrame, out: Path) -> None:
 # 3. Scatter trade-off tiempo vs costo
 # ---------------------------------------------------------------------------
 def graph_time_vs_cost(df: pd.DataFrame, out: Path) -> None:
+    """
+    Generates a scatter plot showing the time vs cost trade-off.
+
+    Args:
+        df (pd.DataFrame): DataFrame with columns: total_time, total_cost, algorithm.
+        out (Path): Output file path for the PNG image.
+    """
     fig, ax = plt.subplots(figsize=(10, 7))
     for algo in _ALGO_ORDER:
         sub = df[df["algorithm"] == algo]
@@ -121,7 +143,15 @@ def graph_time_vs_cost(df: pd.DataFrame, out: Path) -> None:
 # 4. Factibilidad según restricciones
 # ---------------------------------------------------------------------------
 def generate_constraint_data(csv_path: Path) -> None:
-    """Genera el CSV de factibilidad bajo restricciones."""
+    """
+    Generates a CSV with feasibility data under different constraint levels.
+
+    Runs all three algorithms on 6 instances with varying max_weeks and
+    max_budget limits, recording the percentage of feasible solutions.
+
+    Args:
+        csv_path (Path): Output CSV file path.
+    """
     from planning.career_planner import CareerPlanner
     from planning.greedy import GreedySolver
     from planning.metaheuristic import GeneticAlgorithmSolver
@@ -187,6 +217,13 @@ def generate_constraint_data(csv_path: Path) -> None:
 
 
 def graph_constraint_feasibility(csv_path: Path, out: Path) -> None:
+    """
+    Generates a line chart showing feasibility percentage under different constraints.
+
+    Args:
+        csv_path (Path): Input CSV with constraint feasibility data.
+        out (Path): Output file path for the PNG image.
+    """
     df = pd.read_csv(csv_path)
 
     fig, axes = plt.subplots(1, 2, figsize=(16, 6))
@@ -225,6 +262,14 @@ def graph_constraint_feasibility(csv_path: Path, out: Path) -> None:
 # 5. Tabla resumen
 # ---------------------------------------------------------------------------
 def summary_table(df: pd.DataFrame, out: Path) -> None:
+    """
+    Generates a summary table image with aggregated metrics per instance and algorithm.
+
+    Args:
+        df (pd.DataFrame): DataFrame with columns: instance, algorithm, success,
+            exec_time_ms, path_length, total_time, total_cost.
+        out (Path): Output file path for the PNG image.
+    """
     rows = []
     for (inst, algo), g in df.groupby(["instance", "algorithm"]):
         succ = g["success"].sum()
@@ -267,6 +312,10 @@ def summary_table(df: pd.DataFrame, out: Path) -> None:
 # Main
 # ---------------------------------------------------------------------------
 def main() -> None:
+    """
+    CLI entry point for graph generation.
+    Reads results CSV and generates all comparison figures.
+    """
     parser = argparse.ArgumentParser()
     parser.add_argument("--csv", type=Path, default=DEFAULT_CSV)
     parser.add_argument("--out", type=Path, default=FIG_DIR)

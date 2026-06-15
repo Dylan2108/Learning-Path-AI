@@ -12,7 +12,12 @@ from simulation.simulator import LearningSimulator
 
 
 def setup_logging(level: int = logging.INFO) -> None:
-    """Configure centralized logging for the application."""
+    """
+    Configures centralized logging for the application.
+
+    Args:
+        level (int): Logging level (default INFO).
+    """
     logging.basicConfig(
         level=level,
         format="%(asctime)s | %(levelname)-8s | %(name)s | %(message)s",
@@ -34,6 +39,12 @@ DEFAULT_GOAL = (
 
 
 def _prompt_goal() -> str:
+    """
+    Prompts the user for a career goal description in natural language.
+
+    Returns:
+        str: User input text, or DEFAULT_GOAL if empty.
+    """
     print("Describe your career goal in natural language.")
     print("Press Enter to use the default goal.\n")
     user_text = input("> ").strip()
@@ -41,6 +52,14 @@ def _prompt_goal() -> str:
 
 
 def _load_target_skills(career: str) -> set[str]:
+    """
+    Loads the target skills for a given career from careers.json.
+
+    Args:
+        career (str): Career name.
+    Returns:
+        set[str]: Set of required skill names (empty if career not found).
+    """
     careers = json.loads(Path("data/careers.json").read_text())
     for c in careers:
         if c["career"] == career:
@@ -49,10 +68,25 @@ def _load_target_skills(career: str) -> set[str]:
 
 
 def _print_section(title: str) -> None:
+    """
+    Prints a formatted section header.
+
+    Args:
+        title (str): Section title.
+    """
     print(f"\n===== {title} =====")
 
 
 def main() -> int:
+    """
+    Main entry point for the CLI application.
+
+    Parses user goal, runs A*/GA/Greedy planners, simulates the best path,
+    and optionally evaluates it with the LLM.
+
+    Returns:
+        int: Exit code (0 for success, 1 for error, 130 for interrupt).
+    """
     setup_logging()
 
     try:
