@@ -305,7 +305,7 @@ def main() -> None:
         st.markdown("---")
         st.markdown("#### Ejemplo de uso")
         st.code(
-            'Quiero ser ML Engineer, sé Python y tengo 200 de presupuesto y 30 semanas',
+            'Quiero ser Data Scientist, sé Python y tengo 500 de presupuesto y 30 semanas',
             language=None,
         )
 

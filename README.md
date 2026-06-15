@@ -42,13 +42,13 @@ Editar `.env` si es necesario:
 .venv/bin/streamlit run app.py
 ```
 
-Se abrirá una interfaz estilo ChatGPT en el navegador (`http://localhost:8501`).
+Se abrirá una interfaz en el navegador (`http://localhost:8501`).
 Escribe tu objetivo profesional en lenguaje natural y recibe un plan personalizado.
 
 Ejemplo de uso:
 
 ```
-Quiero ser ML Engineer, ya sé Python, tengo 200 de presupuesto y 30 semanas.
+Quiero ser Data Scientist, ya sé Python, tengo 500 de presupuesto y 30 semanas.
 ```
 
 ### Línea de Comandos (CLI)
